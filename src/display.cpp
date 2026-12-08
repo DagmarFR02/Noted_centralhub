@@ -1,6 +1,7 @@
 #include "display.h"
 
 #include <Arduino.h>
+#include <WiFi.h>
 #include <lvgl.h>
 #include <Arduino_GFX_Library.h>
 #include "TAMC_GT911.h"
@@ -116,7 +117,7 @@ static bool setup_display_hardware() {
 #include <stdio.h>
 #include <string.h>
 
-enum Page { PAGE_HOME, PAGE_ACTIVITY, PAGE_SETTINGS, PAGE_DETAIL };
+enum Page { PAGE_HOME, PAGE_ACTIVITY, PAGE_SETTINGS, PAGE_DETAIL, PAGE_WIFI };
 enum Station { ST_MILO, ST_MAIL, ST_BOTTLES, ST_TRASH };
 enum ActivityFilter { FILTER_ALL, FILTER_HOME, FILTER_MILO };
 
@@ -159,6 +160,7 @@ static lv_color_t C_RED_INK;
 
 static const char *tr(const char *en, const char *nl) { return dutch ? nl : en; }
 static void render();
+static void render_wifi(lv_obj_t *root);
 
 #define MAX_ACTIVITIES 20
 
@@ -374,6 +376,8 @@ static void action_event(lv_event_t *e) {
     case 22: mail_collected=false; break;
     case 23: bottles_returned=false; break;
     case 24: page=PAGE_HOME; break;
+    case 25: page=PAGE_WIFI; break;
+    case 26: page=PAGE_SETTINGS; break;
   }
   render();
 }
@@ -609,6 +613,72 @@ static void setting_row(lv_obj_t *root,int y,const char *name,const char *value,
   label(r,name,12,1,C_TEXT,true);make_button(r,value,535,-10,180,32,tint,C_ROSE_INK,id);
 }
 
+static void setting_navigation_row(lv_obj_t *root, int y, const char *name,
+                                   const char *description, int id) {
+  lv_obj_t *r = lv_obj_create(root);
+  lv_obj_set_pos(r, 24, y);
+  lv_obj_set_size(r, 752, 58);
+  lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_style_bg_color(r, C_PANEL, 0);
+  lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_color(r, C_LINE, 0);
+  lv_obj_set_style_border_width(r, 1, 0);
+  lv_obj_set_style_radius(r, 10, 0);
+  lv_obj_set_style_pad_all(r, 0, 0);
+  label(r, name, 12, 1, C_TEXT, true);
+  label(r, description, 12, 23, C_MUTED);
+  label(r, ">", 715, 13, C_ROSE_INK, true);
+  lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(r, action_event, LV_EVENT_CLICKED, (void *)(intptr_t)id);
+}
+
+static void render_wifi(lv_obj_t *root) {
+  header(root, tr("Wi-Fi connection", "Wi-Fi-verbinding"));
+
+  make_button(root, tr("‹ Back to settings", "‹ Terug naar instellingen"),
+              24, 82, 205, 40, C_ROSE, C_ROSE_INK, 26);
+
+  label(root, tr("Network status", "Netwerkstatus"), 24, 151, C_TEXT, true);
+
+  lv_obj_t *status_card = lv_obj_create(root);
+  lv_obj_set_pos(status_card, 24, 180);
+  lv_obj_set_size(status_card, 752, 112);
+  lv_obj_remove_flag(status_card, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_style_bg_color(status_card, C_PANEL, 0);
+  lv_obj_set_style_bg_opa(status_card, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_color(status_card, C_LINE, 0);
+  lv_obj_set_style_border_width(status_card, 1, 0);
+  lv_obj_set_style_radius(status_card, 14, 0);
+
+  const bool connected = WiFi.status() == WL_CONNECTED;
+  label(status_card, connected ? tr("Connected", "Verbonden")
+                               : tr("Not connected", "Niet verbonden"),
+        16, 12, connected ? C_SAGE_INK : C_AMBER_INK, true);
+
+  if (connected) {
+    String current_ssid = WiFi.SSID();
+    char ssid_text[80];
+    snprintf(ssid_text, sizeof(ssid_text), "%s: %s",
+             tr("Network", "Netwerk"), current_ssid.c_str());
+    label(status_card, ssid_text, 16, 43, C_TEXT);
+    char ip_text[64];
+    snprintf(ip_text, sizeof(ip_text), "IP: %s", WiFi.localIP().toString().c_str());
+    label(status_card, ip_text, 16, 68, C_MUTED);
+  } else {
+    label(status_card, tr("No Wi-Fi network is currently connected.",
+                          "Er is momenteel geen wifi-netwerk verbonden."),
+          16, 47, C_MUTED);
+  }
+
+  label(root, tr("Network setup", "Netwerk instellen"), 24, 326, C_TEXT, true);
+  label(root, tr("The network list, password entry and on-screen keyboard will be added here next.",
+                 "De netwerklijst, wachtwoordinvoer en het schermtoetsenbord worden hierna toegevoegd."),
+        24, 357, C_MUTED);
+  label(root, tr("Wi-Fi settings are managed on this display.",
+                 "Wi-Fi-instellingen worden op dit scherm beheerd."),
+        24, 390, C_MUTED);
+}
+
 static void render_settings(lv_obj_t *root) {
   header(root,tr("Make yourself at home.","Voel je thuis."));
 
@@ -641,9 +711,13 @@ static void render_settings(lv_obj_t *root) {
   setting_row(content,345,tr("Household members","Huisgenoten"),
     member_count==1?"1 member":member_count==2?"2 members":member_count==3?"3 members":member_count==4?"4 members":"5 members",10);
 
+  setting_navigation_row(content, 420, tr("Wi-Fi connection", "Wi-Fi-verbinding"),
+    WiFi.status() == WL_CONNECTED ? tr("Connected · Manage network", "Verbonden · Netwerk beheren")
+                                  : tr("Not connected · Set up a network", "Niet verbonden · Netwerk instellen"), 25);
+
   label(content,tr("Connected docking stations · Tap to enable/disable",
     "Verbonden dockingstations · Tik om in/uit te schakelen"),
-    24,425,C_TEXT,true);
+    24,500,C_TEXT,true);
 
   char station_labels[4][32];
 
@@ -652,20 +726,24 @@ static void render_settings(lv_obj_t *root) {
   snprintf(station_labels[2],sizeof(station_labels[2]),"%s %s",tr("Bottles","Krat"),station_enabled[2]?"ON":"OFF");
   snprintf(station_labels[3],sizeof(station_labels[3]),"%s %s",tr("Trash","Afval"),station_enabled[3]?"ON":"OFF");
 
-  make_button(content,station_labels[0],24,455,170,38,station_enabled[0]?C_SAGE:C_BG,C_SAGE_INK,11);
-  make_button(content,station_labels[1],204,455,170,38,station_enabled[1]?C_SAGE:C_BG,C_SAGE_INK,12);
-  make_button(content,station_labels[2],384,455,170,38,station_enabled[2]?C_SAGE:C_BG,C_SAGE_INK,13);
-  make_button(content,station_labels[3],564,455,170,38,station_enabled[3]?C_SAGE:C_BG,C_SAGE_INK,14);
+  make_button(content,station_labels[0],24,530,170,38,station_enabled[0]?C_SAGE:C_BG,C_SAGE_INK,11);
+  make_button(content,station_labels[1],204,530,170,38,station_enabled[1]?C_SAGE:C_BG,C_SAGE_INK,12);
+  make_button(content,station_labels[2],384,530,170,38,station_enabled[2]?C_SAGE:C_BG,C_SAGE_INK,13);
+  make_button(content,station_labels[3],564,530,170,38,station_enabled[3]?C_SAGE:C_BG,C_SAGE_INK,14);
 
   label(content,tr("Demo prototype · Sensor data is simulated · Works offline",
     "Demoprototype · Sensordata is gesimuleerd · Werkt offline"),
-    24,510,C_MUTED);
+    24,585,C_MUTED);
 }
 
 static void render() {
   colors(); lv_obj_t *root=lv_screen_active(); lv_obj_clean(root);
   lv_obj_set_style_bg_color(root,C_BG,0);lv_obj_set_style_bg_opa(root,LV_OPA_COVER,0);
-  if(page==PAGE_HOME) render_home(root); else if(page==PAGE_ACTIVITY) render_activity(root); else if(page==PAGE_SETTINGS) render_settings(root); else render_detail(root);
+  if(page==PAGE_HOME) render_home(root);
+  else if(page==PAGE_ACTIVITY) render_activity(root);
+  else if(page==PAGE_SETTINGS) render_settings(root);
+  else if(page==PAGE_WIFI) render_wifi(root);
+  else render_detail(root);
 }
 
 void display_init() {
