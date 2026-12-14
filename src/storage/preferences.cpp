@@ -30,6 +30,14 @@ void saveDarkMode(bool enabled) {
     preferences.putBool("darkmode", enabled);
 }
 
+uint8_t loadTextSize() {
+    return preferences.getUChar("textsize", 0);
+}
+
+void saveTextSize(uint8_t textSize) {
+    preferences.putUChar("textsize", textSize);
+}
+
 uint8_t loadLanguage() {
     return preferences.getUChar("language", 0);
 }

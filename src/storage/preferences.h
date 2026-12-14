@@ -13,6 +13,9 @@ void saveStationEnabled(uint8_t station, bool enabled);
 bool loadDarkMode();
 void saveDarkMode(bool enabled);
 
+uint8_t loadTextSize();
+void saveTextSize(uint8_t textSize);
+
 uint8_t loadLanguage();
 void saveLanguage(uint8_t language);
 

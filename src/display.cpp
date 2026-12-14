@@ -604,6 +604,7 @@ static void action_event(lv_event_t *e) {
         case 9: {
             uint8_t next_size = (getTextSize() + 1) % 3;
             setTextSize(next_size);
+            saveTextSize(next_size);
             break;
         }
 
@@ -1683,10 +1684,7 @@ void display_init() {
 
     setLanguage(loadLanguage());
     setDarkMode(loadDarkMode());
-
-    // Text size deliberately starts at Standard.
-    // It is not loaded from or saved to Preferences.
-    setTextSize(TEXT_SIZE_STANDARD);
+    setTextSize(loadTextSize());
 
     display_ready = setup_display_hardware();
 
