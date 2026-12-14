@@ -3,6 +3,7 @@
 #include "TAMC_GT911.h"
 
 #include "display.h"
+#include "storage/preferences.h"
 
 #include <Arduino.h>
 
@@ -359,15 +360,15 @@ static void action_event(lv_event_t *e) {
     case 3: milo_fed=!milo_fed; record_event(milo_fed?"Breakfast for Milo":"Milo feeding reset",milo_fed?"Milo gevoerd":"Voeren van Milo hersteld","Food bowl update","Update voerbak"); break;
     case 4: milo_walked=!milo_walked; record_event(milo_walked?"A good morning walk":"Milo walk reset",milo_walked?"Milo uitgelaten":"Wandeling van Milo hersteld","Walk manually updated","Wandeling handmatig bijgewerkt"); break;
     case 5: gft_outside=!gft_outside; record_event(gft_outside?"GFT put outside":"GFT returned to its spot",gft_outside?"GFT buiten gezet":"GFT teruggezet","Container position changed","Containerpositie gewijzigd"); break;
-    case 6: dutch=!dutch; break;
-    case 7: dark_mode=!dark_mode; break;
+    case 6: dutch = !dutch; saveLanguage(dutch ? 1 : 0); break;
+    case 7: dark_mode = !dark_mode; saveDarkMode(dark_mode); break;
     case 8: notifications=!notifications; break;
     case 9: text_scale=(text_scale+1)%3; break;
     case 10: member_count++; if(member_count>5) member_count=1; break;
-    case 11: station_enabled[ST_MILO]=!station_enabled[ST_MILO]; break;
-    case 12: station_enabled[ST_MAIL]=!station_enabled[ST_MAIL]; break;
-    case 13: station_enabled[ST_BOTTLES]=!station_enabled[ST_BOTTLES]; break;
-    case 14: station_enabled[ST_TRASH]=!station_enabled[ST_TRASH]; break;
+    case 11: station_enabled[ST_MILO]=!station_enabled[ST_MILO]; saveStationEnabled(ST_MILO, station_enabled[ST_MILO]); break;
+    case 12: station_enabled[ST_MAIL]=!station_enabled[ST_MAIL]; saveStationEnabled(ST_MAIL, station_enabled[ST_MAIL]); break;
+    case 13: station_enabled[ST_BOTTLES]=!station_enabled[ST_BOTTLES]; saveStationEnabled(ST_BOTTLES, station_enabled[ST_BOTTLES]); break;
+    case 14: station_enabled[ST_TRASH]=!station_enabled[ST_TRASH]; saveStationEnabled(ST_TRASH, station_enabled[ST_TRASH]); break;
     case 15: gft_shown=!gft_shown; break;
     case 16: pmd_shown=!pmd_shown; break;
     case 17: rest_shown=!rest_shown; break;
@@ -407,12 +408,34 @@ static void render_home(lv_obj_t *root) {
   label(root,greeting,40,107,C_MUTED);
   int attention=(!mail_collected&&station_enabled[ST_MAIL])+(!bottles_returned&&station_enabled[ST_BOTTLES]);
   char summary[120]; snprintf(summary,sizeof(summary),"%s",attention?tr("A couple of little things need attention","Een paar dingen vragen aandacht"):tr("Everything's taken care of. Enjoy a little peace of mind.","Alles is geregeld. Geniet van de rust."));
+  struct CardPosition {
+      int x;
+      int y;
+      int width;
+      int battery_x;
+  };
+
+  int card_index = 0;
+
+  auto next_card_position = [&]() -> CardPosition {
+      int column = card_index % 2;
+      int row = card_index / 2;
+      card_index++;
+
+      return {
+          column == 0 ? 24 : 402,
+          192 + row * 143,
+          column == 0 ? 362 : 374,
+          column == 0 ? 310 : 322
+      };
+  };
   lv_obj_t *banner=lv_obj_create(root); lv_obj_set_pos(banner,24,132); lv_obj_set_size(banner,752,48);
   lv_obj_remove_flag(banner, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_style_bg_color(banner,C_ROSE,0); lv_obj_set_style_bg_opa(banner,LV_OPA_COVER,0); lv_obj_set_style_radius(banner,13,0); lv_obj_set_style_border_width(banner,0,0);
   label(banner,summary,14,-4,C_ROSE_INK,true);
   if(station_enabled[ST_MILO]) {
-    lv_obj_t *milo_card = make_card(root,24,192,362,130,
+    const CardPosition pos = next_card_position();
+    lv_obj_t *milo_card = make_card(root,pos.x,pos.y,pos.width,130,
     tr("MILO'S DAY","MILO'S DAG"),
     tr("Happy dog, happy home","Blije hond, fijn thuis"),
     milo_fed&&milo_walked
@@ -422,10 +445,11 @@ static void render_home(lv_obj_t *root) {
     milo_fed&&milo_walked?C_SAGE_INK:C_AMBER_INK,
     milo_fed&&milo_walked?C_SAGE:C_AMBER,
     100+ST_MILO);
-    add_battery_indicator(milo_card, station_battery[ST_MILO], 310);
+    add_battery_indicator(milo_card, station_battery[ST_MILO], pos.battery_x);
   }
   if(station_enabled[ST_MAIL]) {
-    lv_obj_t *mail_card = make_card(root,402,192,374,130,
+    const CardPosition pos = next_card_position();
+    lv_obj_t *mail_card = make_card(root,pos.x,pos.y,pos.width,130,
     tr("MAILBOX","BRIEVENBUS"),
     tr("A little something for you","Er ligt iets voor je klaar"),
     mail_collected?tr("All collected","Alles opgehaald"):tr("You've got mail","Je hebt post"),
@@ -433,11 +457,12 @@ static void render_home(lv_obj_t *root) {
     mail_collected?C_SAGE_INK:C_AMBER_INK,
     mail_collected?C_SAGE:C_AMBER,
     100+ST_MAIL);
-    add_battery_indicator(mail_card, station_battery[ST_MAIL], 322);
+    add_battery_indicator(mail_card, station_battery[ST_MAIL], pos.battery_x);
   }
 
   if(station_enabled[ST_BOTTLES]) {
-    lv_obj_t *bottles_card = make_card(root,24,335,362,130,
+    const CardPosition pos = next_card_position();
+    lv_obj_t *bottles_card = make_card(root,pos.x,pos.y,pos.width,130,
       tr("BOTTLE CRATE","STATIEGELDKRAT"),
       tr("Little returns add up","Alle beetjes helpen"),
       bottles_returned?tr("Plenty of space","Genoeg ruimte"):tr("Almost full - 80%","Bijna vol - 80%"),
@@ -445,7 +470,7 @@ static void render_home(lv_obj_t *root) {
       bottles_returned?C_SAGE_INK:C_AMBER_INK,
     bottles_returned?C_SAGE:C_AMBER,
     100+ST_BOTTLES);
-    add_battery_indicator(bottles_card, station_battery[ST_BOTTLES], 310);
+    add_battery_indicator(bottles_card, station_battery[ST_BOTTLES], pos.battery_x);
   }
 
   if(station_enabled[ST_TRASH]) {
@@ -473,7 +498,8 @@ static void render_home(lv_obj_t *root) {
       trash_detail = tr("Next collection in 6 days","Volgende inzameling over 6 dagen");
     }
 
-    lv_obj_t *trash_card = make_card(root,402,335,374,130,
+    const CardPosition pos = next_card_position();
+    lv_obj_t *trash_card = make_card(root,pos.x,pos.y,pos.width,130,
       tr("TRASH CONTAINERS","AFVALCONTAINERS"),
       tr("A fresh start outside","Buiten weer opgeruimd"),
       trash_status,
@@ -481,7 +507,7 @@ static void render_home(lv_obj_t *root) {
       trash_ink,
       trash_bg,
       100+ST_TRASH);
-    add_battery_indicator(trash_card, station_battery[ST_TRASH], 322);
+    add_battery_indicator(trash_card, station_battery[ST_TRASH], pos.battery_x);
   }
 }
 static void render_detail(lv_obj_t *root) {
@@ -801,6 +827,12 @@ static void render() {
 }
 
 void display_init() {
+    for (int i = 0; i < 4; i++) {
+      station_enabled[i] = loadStationEnabled(i);
+    }
+    dutch = loadLanguage();
+    dark_mode = loadDarkMode();
+
     display_ready = setup_display_hardware();
     if (!display_ready) {
         return;
