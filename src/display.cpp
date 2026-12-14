@@ -1,10 +1,17 @@
-#include "display.h"
+// #include "display.h"
+// #include "communication/wifi.h"
+// // #include "communication/espnow.h"
+// // #include <esp_now.h>
 
-#include <Arduino.h>
-#include <WiFi.h>
+// #include <Arduino.h>
+// #include <WiFi.h>
 #include <lvgl.h>
 #include <Arduino_GFX_Library.h>
 #include "TAMC_GT911.h"
+
+#include "display.h"
+
+#include <Arduino.h>
 
 // Jingcai ESP32-8048S070C display and touch configuration.
 #define TFT_BL 2
@@ -17,6 +24,13 @@
 #define TOUCH_MAP_Y1 480
 #define TOUCH_MAP_Y2 0
 #define GFX_BL 2
+
+// typedef struct __attribute__((packed)) {
+//     uint8_t type;
+//     uint8_t preferredChannel;
+// } channel_message_t;
+
+// static const uint8_t MSG_CHANNEL_PREFERENCE = 1;
 
 static TAMC_GT911 ts(
     TOUCH_GT911_SDA, TOUCH_GT911_SCL,
@@ -72,6 +86,12 @@ static void my_touchpad_read(lv_indev_t *indev, lv_indev_data_t *data) {
     }
 }
 
+// static void continue_sweep_event(lv_event_t *e) {
+//     (void)e;
+
+//     continueChannelSweep();
+// }
+
 static bool setup_display_hardware() {
     gfx.begin();
     gfx.fillScreen(0x000000);
@@ -117,7 +137,7 @@ static bool setup_display_hardware() {
 #include <stdio.h>
 #include <string.h>
 
-enum Page { PAGE_HOME, PAGE_ACTIVITY, PAGE_SETTINGS, PAGE_DETAIL, PAGE_WIFI };
+enum Page { PAGE_HOME, PAGE_ACTIVITY, PAGE_SETTINGS, PAGE_DETAIL, PAGE_WIFI, PAGE_DOCKING_STATIONS };
 enum Station { ST_MILO, ST_MAIL, ST_BOTTLES, ST_TRASH };
 enum ActivityFilter { FILTER_ALL, FILTER_HOME, FILTER_MILO };
 
@@ -161,6 +181,18 @@ static lv_color_t C_RED_INK;
 static const char *tr(const char *en, const char *nl) { return dutch ? nl : en; }
 static void render();
 static void render_wifi(lv_obj_t *root);
+// static char wifi_selected_ssid[33] = {0};
+// static bool wifi_password_entry = false;
+// static bool wifi_ui_connecting = false;
+// static unsigned long wifi_connect_started_at = 0;
+// static char wifi_ui_message[100] = "";
+// static WiFiScanState last_wifi_scan_state = HUB_WIFI_SCAN_IDLE;
+// static wl_status_t last_wifi_status = WL_IDLE_STATUS;
+
+// static void wifi_scan_event(lv_event_t *e);
+// static void wifi_network_event(lv_event_t *e);
+// static void wifi_keyboard_event(lv_event_t *e);
+// static void wifi_cancel_password_event(lv_event_t *e);
 
 #define MAX_ACTIVITIES 20
 
@@ -378,6 +410,7 @@ static void action_event(lv_event_t *e) {
     case 24: page=PAGE_HOME; break;
     case 25: page=PAGE_WIFI; break;
     case 26: page=PAGE_SETTINGS; break;
+    case 27: page=PAGE_DOCKING_STATIONS; break;
   }
   render();
 }
@@ -632,51 +665,332 @@ static void setting_navigation_row(lv_obj_t *root, int y, const char *name,
   lv_obj_add_event_cb(r, action_event, LV_EVENT_CLICKED, (void *)(intptr_t)id);
 }
 
+// static void wifi_scan_event(lv_event_t *e) {
+//   (void)e;
+//   wifi_password_entry = false;
+//   wifi_selected_ssid[0] = '\0';
+//   wifi_ui_message[0] = '\0';
+//   if (!startWiFiScan()) {
+//     snprintf(wifi_ui_message, sizeof(wifi_ui_message), "%s",
+//              tr("A scan is already running.", "Er wordt al gezocht."));
+//   }
+//   last_wifi_scan_state = getWiFiScanState();
+//   render();
+// }
+
+// static void wifi_network_event(lv_event_t *e) {
+//   int index = (int)(intptr_t)lv_event_get_user_data(e);
+//   WiFiNetworkInfo network;
+//   if (!getWiFiNetwork(index, network)) return;
+
+//   snprintf(wifi_selected_ssid, sizeof(wifi_selected_ssid), "%s", network.ssid.c_str());
+//   wifi_password_entry = true;
+//   wifi_ui_message[0] = '\0';
+//   render();
+// }
+
+// static void wifi_cancel_password_event(lv_event_t *e) {
+//   (void)e;
+//   wifi_password_entry = false;
+//   wifi_selected_ssid[0] = '\0';
+//   render();
+// }
+
+// static void wifi_keyboard_event(lv_event_t *e) {
+//   lv_event_code_t code = lv_event_get_code(e);
+//   if (code == LV_EVENT_CANCEL) {
+//     wifi_password_entry = false;
+//     wifi_selected_ssid[0] = '\0';
+//     render();
+//     return;
+//   }
+//   if (code != LV_EVENT_READY) return;
+
+//   lv_obj_t *textarea = (lv_obj_t *)lv_event_get_user_data(e);
+//   const char *password = lv_textarea_get_text(textarea);
+//   connectToWiFi(wifi_selected_ssid, password);
+
+//   wifi_password_entry = false;
+//   wifi_ui_connecting = true;
+//   wifi_connect_started_at = millis();
+//   snprintf(wifi_ui_message, sizeof(wifi_ui_message), "%s",
+//            tr("Connecting...", "Verbinden..."));
+//   render();
+// }
+
+// static void pair_station_event(lv_event_t *e) {
+//     (void)e;
+
+//     // int count = getDiscoveredSenderCount();
+
+//     // if (count <= 0) {
+//     //     Serial.println("No discovered sender available.");
+//     //     return;
+//     // }
+
+//     // Use the most recently discovered sender.
+//     uint8_t senderMAC[6];
+
+//     // if (!getDiscoveredSenderMAC(count - 1, senderMAC)) {
+//     //     Serial.println("Could not retrieve sender MAC.");
+//     //     return;
+//     // }
+
+//     // // Get the display's current radio channel.
+//     // uint8_t preferredChannel;
+
+//     // if (!getWiFiRadioChannel(preferredChannel)) {
+//     //     Serial.println("Could not retrieve radio channel.");
+//     //     return;
+//     // }
+//     uint8_t preferredChannel;
+
+//     if (!getPreferredWiFiChannel(preferredChannel)) {
+//         Serial.println("Preferred Wi-Fi channel unavailable.");
+//         return;
+//     }
+
+//     // Prepare the message.
+//     channel_message_t message;
+//     message.type = MSG_CHANNEL_PREFERENCE;
+//     message.preferredChannel = preferredChannel;
+
+//     // Register the sender as a peer if necessary.
+//     // esp_now_peer_info_t peer = {};
+//     // memcpy(peer.peer_addr, senderMAC, 6);
+//     // peer.channel = 0;  // Use the radio's current channel.
+//     // peer.ifidx = WIFI_IF_STA;
+//     // peer.encrypt = false;
+
+//     // if (esp_now_is_peer_exist(senderMAC)) {
+//     //     esp_err_t result = esp_now_mod_peer(&peer);
+
+//     //     if (result != ESP_OK) {
+//     //         Serial.printf(
+//     //             "Could not update ESP-NOW peer: %s\n",
+//     //             esp_err_to_name(result)
+//     //         );
+//     //         return;
+//     //     }
+//     // } else {
+//     //     esp_err_t result = esp_now_add_peer(&peer);
+
+//     //     if (result != ESP_OK) {
+//     //         Serial.printf(
+//     //             "Could not add ESP-NOW peer: %s\n",
+//     //             esp_err_to_name(result)
+//     //         );
+//     //         return;
+//     //     }
+//     // }
+
+//     // Send the channel preference.
+//     // esp_err_t result = esp_now_send(
+//     //     senderMAC,
+//     //     (uint8_t *)&message,
+//     //     sizeof(message)
+//     // );
+
+//     // if (result == ESP_OK) {
+//     //     Serial.printf(
+//     //         "Channel preference sent to %02X:%02X:%02X:%02X:%02X:%02X | Channel: %u\n",
+//     //         senderMAC[0], senderMAC[1], senderMAC[2],
+//     //         senderMAC[3], senderMAC[4], senderMAC[5],
+//     //         preferredChannel
+//     //     );
+//     // } else {
+//     //     Serial.printf(
+//     //         "ESP-NOW send failed: %s\n",
+//     //         esp_err_to_name(result)
+//     //     );
+//     // }
+// }
+
+// static void stop_sweep_event(lv_event_t *e) {
+//     (void)e;
+
+//     Serial.println("Stopping channel sweep.");
+
+//     setWiFiIdle(false);
+// }
+
+static void placeholder_event(lv_event_t *e);
+
+// static void render_wifi(lv_obj_t *root) {
+//   header(root, tr("Wi-Fi connection", "Wi-Fi-verbinding"));
+
+//   make_button(root, tr("‹ Back to settings", "‹ Terug naar instellingen"),
+//               24, 78, 205, 40, C_ROSE, C_ROSE_INK, 26);
+
+//   const bool connected = WiFi.status() == WL_CONNECTED;
+//   char status_line[120];
+//   if (connected) {
+//     snprintf(status_line, sizeof(status_line), "%s · %s",
+//              tr("Connected to", "Verbonden met"), WiFi.SSID().c_str());
+//   } else if (wifi_ui_connecting) {
+//     snprintf(status_line, sizeof(status_line), "%s", tr("Connecting...", "Verbinden..."));
+//   } else {
+//     snprintf(status_line, sizeof(status_line), "%s", tr("Not connected", "Niet verbonden"));
+//   }
+
+//   lv_obj_t *status_card = lv_obj_create(root);
+//   lv_obj_set_pos(status_card, 24, 130);
+//   lv_obj_set_size(status_card, 752, 62);
+//   lv_obj_remove_flag(status_card, LV_OBJ_FLAG_SCROLLABLE);
+//   lv_obj_set_style_bg_color(status_card, C_PANEL, 0);
+//   lv_obj_set_style_bg_opa(status_card, LV_OPA_COVER, 0);
+//   lv_obj_set_style_border_color(status_card, C_LINE, 0);
+//   lv_obj_set_style_border_width(status_card, 1, 0);
+//   lv_obj_set_style_radius(status_card, 12, 0);
+//   label(status_card, status_line, 14, 7, connected ? C_SAGE_INK : C_AMBER_INK, true);
+
+//   if (connected) {
+//     char ip_line[80];
+//     snprintf(ip_line, sizeof(ip_line), "IP: %s", WiFi.localIP().toString().c_str());
+//     label(status_card, ip_line, 14, 32, C_MUTED);
+//   } else {
+//     label(status_card, tr("Saved network reconnects automatically when available.",
+//                           "Opgeslagen netwerk wordt automatisch opnieuw verbonden."),
+//           14, 32, C_MUTED);
+//   }
+
+//   if (wifi_password_entry) {
+//     char prompt[100];
+//     snprintf(prompt, sizeof(prompt), "%s %s",
+//              tr("Enter password for", "Voer wachtwoord in voor"), wifi_selected_ssid);
+//     label(root, prompt, 25, 202, C_TEXT, true);
+
+//     lv_obj_t *textarea = lv_textarea_create(root);
+//     lv_obj_set_pos(textarea, 24, 232);
+//     lv_obj_set_size(textarea, 430, 42);
+//     lv_textarea_set_one_line(textarea, true);
+//     lv_textarea_set_password_mode(textarea, true);
+//     lv_textarea_set_placeholder_text(textarea, tr("Wi-Fi password", "Wi-Fi-wachtwoord"));
+//     lv_obj_set_style_bg_color(textarea, C_PANEL, 0);
+//     lv_obj_set_style_text_color(textarea, C_TEXT, 0);
+//     lv_obj_set_style_border_color(textarea, C_LINE, 0);
+
+//     make_button(root, tr("Cancel", "Annuleren"), 470, 232, 130, 42,
+//                 C_BG, C_ROSE_INK, 0, wifi_cancel_password_event);
+
+//     // lv_obj_t *keyboard = lv_keyboard_create(root);
+//     // lv_obj_set_pos(keyboard, 24, 284);
+//     // lv_obj_set_size(keyboard, 752, 184);
+//     lv_obj_t *keyboard = lv_keyboard_create(root);
+
+//     lv_obj_set_align(keyboard, LV_ALIGN_BOTTOM_MID);
+//     lv_obj_set_size(keyboard, lv_pct(100), lv_pct(40));
+
+//     lv_keyboard_set_textarea(keyboard, textarea);
+//     lv_keyboard_set_mode(keyboard, LV_KEYBOARD_MODE_TEXT_LOWER);
+
+
+//     // Serial.println("After set_size:");
+//     // Serial.printf("Width: %d\n", (int)lv_obj_get_width(keyboard));
+//     // Serial.printf("Height: %d\n", (int)lv_obj_get_height(keyboard));
+//     // Serial.printf("Keyboard pointer: %p\n", keyboard);
+
+//     // if (keyboard != NULL) {
+//     //     Serial.printf("Position: %d, %d\n",
+//     //         (int)lv_obj_get_x(keyboard),
+//     //         (int)lv_obj_get_y(keyboard));
+
+//     //     Serial.printf("Size: %d x %d\n",
+//     //         (int)lv_obj_get_width(keyboard),
+//     //         (int)lv_obj_get_height(keyboard));
+
+//     //     Serial.printf("Children: %d\n",
+//     //         (int)lv_obj_get_child_count(keyboard));
+
+//     //     Serial.printf("Hidden: %d\n",
+//     //         (int)lv_obj_has_flag(keyboard, LV_OBJ_FLAG_HIDDEN));
+//     // }
+//     // lv_keyboard_set_mode(keyboard, LV_KEYBOARD_MODE_TEXT_LOWER);
+//     // lv_keyboard_set_textarea(keyboard, textarea);
+//     lv_obj_add_event_cb(keyboard, wifi_keyboard_event, LV_EVENT_READY, textarea);
+//     lv_obj_add_event_cb(keyboard, wifi_keyboard_event, LV_EVENT_CANCEL, textarea);
+//     return;
+//   }
+
+//   label(root, tr("Available networks", "Beschikbare netwerken"), 24, 210, C_TEXT, true);
+//   make_button(root, tr("Scan again", "Opnieuw zoeken"), 625, 199, 151, 38,
+//               C_ROSE, C_ROSE_INK, 0, wifi_scan_event);
+//   if (wifi_ui_message[0] != '\0') {
+//     label(root, wifi_ui_message, 25, 238, wifi_ui_connecting ? C_AMBER_INK : C_RED_INK);
+//   }
+
+//   WiFiScanState scanState = getWiFiScanState();
+//   if (scanState == WIFI_SCAN_RUNNING) {
+//     label(root, tr("Searching...", "Zoeken..."), 25, 260, C_MUTED);
+//   } else if (scanState == HUB_WIFI_SCAN_ERROR) {
+//     label(root, tr("Could not scan for networks. Try again.",
+//                    "Netwerken zoeken is mislukt. Probeer opnieuw."), 25, 260, C_RED_INK);
+//   } else if (scanState == HUB_WIFI_SCAN_DONE) {
+//     int count = getWiFiNetworkCount();
+//     if (count == 0) {
+//       label(root, tr("No networks found. Try scanning again.",
+//                      "Geen netwerken gevonden. Zoek opnieuw."), 25, 260, C_MUTED);
+//     }
+
+//     int shown = count > 5 ? 5 : count;
+//     for (int i = 0; i < shown; i++) {
+//       WiFiNetworkInfo network;
+//       if (!getWiFiNetwork(i, network)) continue;
+//       char rowText[100];
+//       const char *security = network.secured ? "  [locked]" : "  [open]";
+//       snprintf(rowText, sizeof(rowText), "%s%s     %ld dBm",
+//                network.ssid.c_str(), security, (long)network.rssi);
+//       int listY = wifi_ui_message[0] != '\0' ? 270 : 250;
+//       make_button(root, rowText, 24, listY + i * 39, 752, 34,
+//                   C_PANEL, C_TEXT, i, wifi_network_event);
+//     }
+//     if (count > 5) {
+//       label(root, tr("Showing the five strongest networks.",
+//                      "De vijf sterkste netwerken worden getoond."), 25, 463, C_MUTED);
+//     }
+//   } else {
+//     label(root, tr("Tap Scan to find nearby Wi-Fi networks.",
+//                    "Tik op Zoeken om wifi-netwerken in de buurt te vinden."), 25, 260, C_MUTED);
+//   }
+// }
+
 static void render_wifi(lv_obj_t *root) {
-  header(root, tr("Wi-Fi connection", "Wi-Fi-verbinding"));
+    header(root, tr("Wi-Fi connection", "Wi-Fi-verbinding"));
 
-  make_button(root, tr("‹ Back to settings", "‹ Terug naar instellingen"),
-              24, 82, 205, 40, C_ROSE, C_ROSE_INK, 26);
+    make_button(root, tr("‹ Back to settings", "‹ Terug naar instellingen"),
+                24, 78, 205, 40, C_ROSE, C_ROSE_INK, 26);
 
-  label(root, tr("Network status", "Netwerkstatus"), 24, 151, C_TEXT, true);
+    lv_obj_t *status_card = lv_obj_create(root);
+    lv_obj_set_pos(status_card, 24, 130);
+    lv_obj_set_size(status_card, 752, 62);
+    lv_obj_remove_flag(status_card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(status_card, C_PANEL, 0);
+    lv_obj_set_style_bg_opa(status_card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(status_card, C_LINE, 0);
+    lv_obj_set_style_border_width(status_card, 1, 0);
+    lv_obj_set_style_radius(status_card, 12, 0);
 
-  lv_obj_t *status_card = lv_obj_create(root);
-  lv_obj_set_pos(status_card, 24, 180);
-  lv_obj_set_size(status_card, 752, 112);
-  lv_obj_remove_flag(status_card, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_style_bg_color(status_card, C_PANEL, 0);
-  lv_obj_set_style_bg_opa(status_card, LV_OPA_COVER, 0);
-  lv_obj_set_style_border_color(status_card, C_LINE, 0);
-  lv_obj_set_style_border_width(status_card, 1, 0);
-  lv_obj_set_style_radius(status_card, 14, 0);
+    label(status_card,
+          tr("Wi-Fi setup interface currently inactive",
+             "Wi-Fi-installatie momenteel inactief"),
+          14, 7, C_AMBER_INK, true);
 
-  const bool connected = WiFi.status() == WL_CONNECTED;
-  label(status_card, connected ? tr("Connected", "Verbonden")
-                               : tr("Not connected", "Niet verbonden"),
-        16, 12, connected ? C_SAGE_INK : C_AMBER_INK, true);
+    label(status_card,
+          tr("Network configuration will be handled separately.",
+             "Netwerkconfiguratie wordt apart geregeld."),
+          14, 32, C_MUTED);
 
-  if (connected) {
-    String current_ssid = WiFi.SSID();
-    char ssid_text[80];
-    snprintf(ssid_text, sizeof(ssid_text), "%s: %s",
-             tr("Network", "Netwerk"), current_ssid.c_str());
-    label(status_card, ssid_text, 16, 43, C_TEXT);
-    char ip_text[64];
-    snprintf(ip_text, sizeof(ip_text), "IP: %s", WiFi.localIP().toString().c_str());
-    label(status_card, ip_text, 16, 68, C_MUTED);
-  } else {
-    label(status_card, tr("No Wi-Fi network is currently connected.",
-                          "Er is momenteel geen wifi-netwerk verbonden."),
-          16, 47, C_MUTED);
-  }
+    label(root, tr("Available networks", "Beschikbare netwerken"),
+          24, 210, C_TEXT, true);
 
-  label(root, tr("Network setup", "Netwerk instellen"), 24, 326, C_TEXT, true);
-  label(root, tr("The network list, password entry and on-screen keyboard will be added here next.",
-                 "De netwerklijst, wachtwoordinvoer en het schermtoetsenbord worden hierna toegevoegd."),
-        24, 357, C_MUTED);
-  label(root, tr("Wi-Fi settings are managed on this display.",
-                 "Wi-Fi-instellingen worden op dit scherm beheerd."),
-        24, 390, C_MUTED);
+    make_button(root, tr("Scan again", "Opnieuw zoeken"),
+                625, 199, 151, 38,
+                C_ROSE, C_ROSE_INK, 0, placeholder_event);
+
+    label(root,
+          tr("Network scanning is currently disabled.",
+             "Netwerken zoeken is momenteel uitgeschakeld."),
+          25, 260, C_MUTED);
 }
 
 static void render_settings(lv_obj_t *root) {
@@ -711,13 +1025,24 @@ static void render_settings(lv_obj_t *root) {
   setting_row(content,345,tr("Household members","Huisgenoten"),
     member_count==1?"1 member":member_count==2?"2 members":member_count==3?"3 members":member_count==4?"4 members":"5 members",10);
 
-  setting_navigation_row(content, 420, tr("Wi-Fi connection", "Wi-Fi-verbinding"),
-    WiFi.status() == WL_CONNECTED ? tr("Connected · Manage network", "Verbonden · Netwerk beheren")
-                                  : tr("Not connected · Set up a network", "Niet verbonden · Netwerk instellen"), 25);
+  // setting_navigation_row(content, 420, tr("Wi-Fi connection", "Wi-Fi-verbinding"),
+  //   WiFi.status() == WL_CONNECTED ? tr("Connected · Manage network", "Verbonden · Netwerk beheren")
+  //                                 : tr("Not connected · Set up a network", "Niet verbonden · Netwerk instellen"), 25);
+
+  setting_navigation_row(content, 420,
+        tr("Wi-Fi connection", "Wi-Fi-verbinding"),
+        tr("Setup interface · Inactive", "Installatie-interface · Inactief"),
+        25);
+
+  setting_navigation_row(content, 495,
+    tr("Add docking stations", "Dockingstations toevoegen"),
+    tr("Connect new docking stations to your home",
+       "Verbind nieuwe dockingstations met je huis"),
+    27);
 
   label(content,tr("Connected docking stations · Tap to enable/disable",
     "Verbonden dockingstations · Tik om in/uit te schakelen"),
-    24,500,C_TEXT,true);
+    24,570,C_TEXT,true);
 
   char station_labels[4][32];
 
@@ -726,15 +1051,193 @@ static void render_settings(lv_obj_t *root) {
   snprintf(station_labels[2],sizeof(station_labels[2]),"%s %s",tr("Bottles","Krat"),station_enabled[2]?"ON":"OFF");
   snprintf(station_labels[3],sizeof(station_labels[3]),"%s %s",tr("Trash","Afval"),station_enabled[3]?"ON":"OFF");
 
-  make_button(content,station_labels[0],24,530,170,38,station_enabled[0]?C_SAGE:C_BG,C_SAGE_INK,11);
-  make_button(content,station_labels[1],204,530,170,38,station_enabled[1]?C_SAGE:C_BG,C_SAGE_INK,12);
-  make_button(content,station_labels[2],384,530,170,38,station_enabled[2]?C_SAGE:C_BG,C_SAGE_INK,13);
-  make_button(content,station_labels[3],564,530,170,38,station_enabled[3]?C_SAGE:C_BG,C_SAGE_INK,14);
+  make_button(content,station_labels[0],24,600,170,38,station_enabled[0]?C_SAGE:C_BG,C_SAGE_INK,11);
+  make_button(content,station_labels[1],204,600,170,38,station_enabled[1]?C_SAGE:C_BG,C_SAGE_INK,12);
+  make_button(content,station_labels[2],384,600,170,38,station_enabled[2]?C_SAGE:C_BG,C_SAGE_INK,13);
+  make_button(content,station_labels[3],564,600,170,38,station_enabled[3]?C_SAGE:C_BG,C_SAGE_INK,14);
 
   label(content,tr("Demo prototype · Sensor data is simulated · Works offline",
     "Demoprototype · Sensordata is gesimuleerd · Werkt offline"),
-    24,585,C_MUTED);
+    24,655,C_MUTED);
 }
+
+static void placeholder_event(lv_event_t *e) {
+  (void)e;
+}
+
+// static void docking_wifi_toggle_event(lv_event_t *e) {
+//     (void)e;
+
+//     if (!isWiFiIdle()) {
+//         setWiFiIdle(true);
+//     }
+
+//     render();
+// }
+
+static void docking_wifi_toggle_event(lv_event_t *e) {
+    (void)e;
+
+    render();
+}
+
+// static void docking_wifi_toggle_event(lv_event_t *e) {
+//     (void)e;
+
+//     setWiFiIdle(!isWiFiIdle());
+//     render();
+// }
+
+// static void render_docking_stations(lv_obj_t *root) {
+//   header(root, tr("Add docking stations",
+//                   "Dockingstations toevoegen"));
+
+//   label(root,
+//         tr("Connect new docking stations to your home.",
+//            "Verbind nieuwe dockingstations met je huis."),
+//         24, 105, C_TEXT, true);
+
+//   label(root,
+//         tr("You can add and manage your docking stations here.",
+//            "Hier kun je dockingstations toevoegen en beheren."),
+//         24, 135, C_MUTED);
+
+//   make_button(root,
+//       tr("Start pairing", "Koppelen starten"),
+//       24, 205, 260, 48,
+//       C_ROSE, C_ROSE_INK,
+//       0, placeholder_event);
+// }
+
+// static void render_docking_stations(lv_obj_t *root) {
+
+//     header(root, tr("Add docking stations",
+//                     "Dockingstations toevoegen"));
+
+//     label(root,
+//           tr("Connect new docking stations to your home.",
+//              "Verbind nieuwe dockingstations met je huis."),
+//           24, 105, C_TEXT, true);
+
+//     const bool paused = isChannelSweepPaused();
+//     const bool sweeping = isWiFiIdle();
+
+//     label(root,
+//           tr("Wi-Fi radio status",
+//              "Wi-Fi-radiostatus"),
+//           24, 165, C_TEXT, true);
+
+//     if (paused) {
+//         label(root,
+//               tr("Sender found! Sweep paused.",
+//                  "Zender gevonden! Scan gepauzeerd."),
+//               24, 195, C_SAGE_INK, true);
+//     } else if (sweeping) {
+//         label(root,
+//               tr("Sweeping channels...",
+//                  "Kanalen doorzoeken..."),
+//               24, 195, C_AMBER_INK, true);
+//     } else if (WiFi.status() == WL_CONNECTED) {
+//         label(root,
+//               tr("Connected to Wi-Fi",
+//                  "Verbonden met Wi-Fi"),
+//               24, 195, C_SAGE_INK, true);
+//     } else {
+//         label(root,
+//               tr("Reconnecting to Wi-Fi...",
+//                  "Opnieuw verbinden met Wi-Fi..."),
+//               24, 195, C_AMBER_INK, true);
+//     }
+
+//     // Display all discovered MAC addresses.
+//     // int count = getDiscoveredSenderCount();
+
+//     // for (int i = 0; i < count; i++) {
+//     //     uint8_t mac[6];
+
+//     //     // if (getDiscoveredSenderMAC(i, mac)) {
+//     //     //     char macText[48];
+
+//     //     //     snprintf(
+//     //     //         macText, sizeof(macText),
+//     //     //         "%02X:%02X:%02X:%02X:%02X:%02X",
+//     //     //         mac[0], mac[1], mac[2],
+//     //     //         mac[3], mac[4], mac[5]
+//     //     //     );
+
+//     //     //     label(root, macText, 24, 230 + (i * 30), C_TEXT);
+//     //     // }
+//     // }
+
+//     if (paused) {
+//         make_button(root, tr("Pair station", "Station koppelen"),
+//                     24, 370, 230, 48, C_ROSE, C_ROSE_INK, 0, pair_station_event);
+
+//         make_button(root, tr("Continue", "Doorgaan"),
+//                     285, 370, 230, 48, C_ROSE, C_ROSE_INK, 0, continue_sweep_event);
+
+//         make_button(root, tr("Stop sweep", "Stop zoeken"),
+//                     546, 370, 230, 48, C_ROSE, C_ROSE_INK, 0, stop_sweep_event);
+
+//     } else if (!sweeping) {
+//         make_button(
+//             root,
+//             tr("Start channel sweep", "Kanaalscan starten"),
+//             24, 370, 280, 48,
+//             C_ROSE, C_ROSE_INK,
+//             0, docking_wifi_toggle_event
+//         );
+//     }
+
+//     uint8_t channel;
+
+//     if (getWiFiRadioChannel(channel)) {
+//         char channelText[48];
+
+//         snprintf(channelText, sizeof(channelText),
+//                  "Radio channel: %u", channel);
+
+//         label(root, channelText, 24, 430, C_TEXT);
+//     }
+// }
+
+static void render_docking_stations(lv_obj_t *root) {
+
+    header(root, tr("Add docking stations",
+                    "Dockingstations toevoegen"));
+
+    label(root,
+          tr("Connect new docking stations to your home.",
+             "Verbind nieuwe dockingstations met je huis."),
+          24, 105, C_TEXT, true);
+
+    label(root,
+          tr("ESP-NOW communication is currently inactive.",
+             "ESP-NOW-communicatie is momenteel inactief."),
+          24, 165, C_MUTED);
+
+    label(root,
+          tr("Pairing controls are kept for future use.",
+             "Koppelbediening blijft beschikbaar voor later."),
+          24, 195, C_MUTED);
+
+    make_button(root, tr("Pair station", "Station koppelen"),
+                24, 370, 230, 48,
+                C_ROSE, C_ROSE_INK, 0, placeholder_event);
+
+    make_button(root, tr("Continue", "Doorgaan"),
+                285, 370, 230, 48,
+                C_ROSE, C_ROSE_INK, 0, placeholder_event);
+
+    make_button(root, tr("Stop sweep", "Stop zoeken"),
+                546, 370, 230, 48,
+                C_ROSE, C_ROSE_INK, 0, placeholder_event);
+
+    make_button(root, tr("Start channel sweep", "Kanaalscan starten"),
+                24, 430, 280, 38,
+                C_ROSE, C_ROSE_INK, 0, placeholder_event);
+}
+
 
 static void render() {
   colors(); lv_obj_t *root=lv_screen_active(); lv_obj_clean(root);
@@ -743,6 +1246,7 @@ static void render() {
   else if(page==PAGE_ACTIVITY) render_activity(root);
   else if(page==PAGE_SETTINGS) render_settings(root);
   else if(page==PAGE_WIFI) render_wifi(root);
+  else if(page==PAGE_DOCKING_STATIONS) render_docking_stations(root);
   else render_detail(root);
 }
 
@@ -755,6 +1259,118 @@ void display_init() {
     init_demo_activity();
     render();
 }
+
+// void display_loop() {
+//     if (!display_ready) {
+//         return;
+//     }
+
+//     serviceWiFi();
+
+//     wl_status_t currentStatus = WiFi.status();
+//     WiFiScanState currentScanState = getWiFiScanState();
+
+//     static bool lastDockingSweepState = false;
+//     static uint8_t lastDockingChannel = 0;
+//     static bool lastDockingChannelValid = false;
+//     static bool lastDockingPaused = false;
+
+//     if (page == PAGE_DOCKING_STATIONS) {
+
+//         bool sweeping = isWiFiIdle();
+
+//         uint8_t channel;
+//         bool channelValid = getWiFiRadioChannel(channel);
+
+//         if (sweeping != lastDockingSweepState ||
+//             channelValid != lastDockingChannelValid ||
+//             (channelValid && channel != lastDockingChannel) ||
+//             isChannelSweepPaused() != lastDockingPaused) {
+
+//             lastDockingSweepState = sweeping;
+//             lastDockingChannelValid = channelValid;
+//             lastDockingPaused = isChannelSweepPaused();
+
+//             if (channelValid) {
+//                 lastDockingChannel = channel;
+//             }
+
+//             render();
+//         }
+//     }
+
+//     // static wl_status_t lastDockingStatus = WL_IDLE_STATUS;
+//     // static bool lastDockingIdle = false;
+//     // static uint8_t lastDockingChannel = 0;
+//     // static bool lastDockingChannelValid = false;
+//     // static unsigned long lastDockingPrint = 0;
+
+//     // if (page == PAGE_DOCKING_STATIONS) {
+//     //     uint8_t channel;
+//     //     bool channelValid = getWiFiRadioChannel(channel);
+//     //     bool idle = isWiFiIdle();
+
+//     //     if (currentStatus != lastDockingStatus ||
+//     //         idle != lastDockingIdle ||
+//     //         channelValid != lastDockingChannelValid ||
+//     //         (channelValid && channel != lastDockingChannel)) {
+
+//     //         lastDockingStatus = currentStatus;
+//     //         lastDockingIdle = idle;
+//     //         lastDockingChannelValid = channelValid;
+
+//     //         if (channelValid) {
+//     //             lastDockingChannel = channel;
+//     //         }
+
+//     //         render();
+//     //     }
+
+//     //     if (millis() - lastDockingPrint >= 2000) {
+//     //         lastDockingPrint = millis();
+
+//     //         Serial.printf(
+//     //             "Wi-Fi: %s | Connection: %s | ",
+//     //             idle ? "IDLE" : "ACTIVE",
+//     //             currentStatus == WL_CONNECTED ? "CONNECTED" : "DISCONNECTED"
+//     //         );
+
+//     //         if (channelValid) {
+//     //             Serial.printf("Radio channel: %u\n", channel);
+//     //         }
+//     //         else {
+//     //             Serial.println("Radio channel unavailable");
+//     //         }
+//     //     }
+//     // }
+
+//     bool wifiUiChanged = false;
+//     if (wifi_ui_connecting) {
+//         if (currentStatus == WL_CONNECTED) {
+//             wifi_ui_connecting = false;
+//             snprintf(wifi_ui_message, sizeof(wifi_ui_message), "%s",
+//                      tr("Connected successfully.", "Succesvol verbonden."));
+//             wifiUiChanged = true;
+//         } else if (millis() - wifi_connect_started_at > 20000UL) {
+//             wifi_ui_connecting = false;
+//             snprintf(wifi_ui_message, sizeof(wifi_ui_message), "%s",
+//                      tr("Connection timed out. Check the password and try again.",
+//                         "Verbinding verlopen. Controleer het wachtwoord en probeer opnieuw."));
+//             wifiUiChanged = true;
+//         }
+//     }
+
+//     if (page == PAGE_WIFI &&
+//         (wifiUiChanged || currentStatus != last_wifi_status || currentScanState != last_wifi_scan_state)) {
+//         last_wifi_status = currentStatus;
+//         last_wifi_scan_state = currentScanState;
+//         render();
+//     }
+
+//     lv_task_handler();
+//     delay(5);
+// }
+
 
 void display_loop() {
     if (!display_ready) {
