@@ -1,0 +1,183 @@
+#ifndef APPEARANCE_H
+#define APPEARANCE_H
+
+#include <Arduino.h>
+#include <lvgl.h>
+
+// Language
+enum Language : uint8_t {
+    LANGUAGE_ENGLISH = 0,
+    LANGUAGE_DUTCH = 1
+};
+
+// All fixed UI text identifiers
+enum TextId {
+    TXT_NOTED,
+    TXT_HOME,
+    TXT_ACTIVITY,
+    TXT_SETTINGS,
+    TXT_LITTLE_CLOSER,
+    TXT_HOME_IN_LOOP,
+    TXT_HOME_UPDATES,
+    TXT_NEED_ATTENTION,
+    TXT_ALL_TAKEN_CARE_OF,
+    TXT_MILOS_DAY,
+    TXT_HAPPY_DOG,
+    TXT_FED_WALKED,
+    TXT_NEEDS_CARE,
+    TXT_MILO_STATIONS,
+    TXT_MAILBOX,
+    TXT_SOMETHING_FOR_YOU,
+    TXT_ALL_COLLECTED,
+    TXT_YOU_GOT_MAIL,
+    TXT_NOTHING_WAITING,
+    TXT_MAIL_ARRIVED,
+    TXT_BOTTLE_CRATE,
+    TXT_RETURNS_ADD_UP,
+    TXT_PLENTY_SPACE,
+    TXT_ALMOST_FULL,
+    TXT_CRATE_EMPTY,
+    TXT_RETURN_TRIP,
+    TXT_TRASH_CONTAINERS,
+    TXT_COLLECTION_OVERDUE,
+    TXT_BIN_NEEDS_COLLECTING,
+    TXT_COLLECTION_APPROACHING,
+    TXT_PREPARE_BIN,
+    TXT_ALL_LOOKING_GOOD,
+    TXT_NEXT_COLLECTION,
+    TXT_ALL_TAKEN_CARE,
+    TXT_MILO_TIMES,
+    TXT_MILO_DESCRIPTION,
+    TXT_MAILBOX_EMPTY,
+    TXT_READY_TO_COLLECT,
+    TXT_MAIL_DESCRIPTION,
+    TXT_BOTTLE_DESCRIPTION,
+    TXT_EMPTIED_YESTERDAY,
+    TXT_TRASH_DESCRIPTION,
+    TXT_BACK_OVERVIEW,
+    TXT_UNDO_FEEDING,
+    TXT_FED_MILO,
+    TXT_UNDO_WALK,
+    TXT_WALKED_MILO,
+    TXT_RESET_DEMO,
+    TXT_MARK_MAIL_COLLECTED,
+    TXT_MARK_BOTTLES_RETURNED,
+    TXT_BIN_TYPES,
+    TXT_GENERAL_WASTE,
+    TXT_PAPER,
+    TXT_AT_CURB,
+    TXT_STILL_IN_SPOT,
+    TXT_SIMULATED_STATION,
+    TXT_LITTLE_MOMENTS,
+    TXT_ACTIVITY_JOURNAL,
+    TXT_ACTIVITY_DESCRIPTION,
+    TXT_TODAYS_ACTIVITY,
+    TXT_LATEST_UPDATE,
+    TXT_ALL,
+    TXT_RECENT_ENTRIES,
+    TXT_NO_ACTIVITY,
+    TXT_DEMO_ACTIVITY,
+    TXT_WIFI_CONNECTION,
+    TXT_BACK_SETTINGS,
+    TXT_WIFI_INACTIVE,
+    TXT_NETWORK_HANDLED_SEPARATELY,
+    TXT_AVAILABLE_NETWORKS,
+    TXT_SCAN_AGAIN,
+    TXT_SCANNING_DISABLED,
+    TXT_MAKE_YOURSELF_HOME,
+    TXT_LANGUAGE,
+    TXT_APPEARANCE,
+    TXT_DARK_MODE,
+    TXT_LIGHT_MODE,
+    TXT_TEXT_SIZE,
+    TXT_STANDARD,
+    TXT_LARGE,
+    TXT_EXTRA_LARGE,
+    TXT_IN_APP_ALERTS,
+    TXT_ENABLED,
+    TXT_PAUSED,
+    TXT_HOUSEHOLD_MEMBERS,
+    TXT_SETUP_INACTIVE,
+    TXT_ADD_STATIONS,
+    TXT_CONNECT_STATIONS,
+    TXT_CONNECTED_STATIONS,
+    TXT_BOTTLES,
+    TXT_TRASH,
+    TXT_DEMO_PROTOTYPE,
+    TXT_CONNECT_STATIONS_DOT,
+    TXT_ESPNOW_INACTIVE,
+    TXT_PAIRING_FUTURE,
+    TXT_PAIR_STATION,
+    TXT_CONTINUE,
+    TXT_STOP_SWEEP,
+    TXT_START_SWEEP,
+    TXT_JUST_NOW,
+    TXT_MAIL_COLLECTED,
+    TXT_MANUALLY_CONFIRMED,
+    TXT_BOTTLES_RETURNED,
+    TXT_CRATE_EMPTIED,
+    TXT_BREAKFAST_MILO,
+    TXT_MILO_FEEDING_RESET,
+    TXT_FOOD_BOWL_UPDATE,
+    TXT_MORNING_WALK,
+    TXT_MILO_WALK_RESET,
+    TXT_WALK_UPDATED,
+    TXT_GFT_OUTSIDE,
+    TXT_GFT_RETURNED,
+    TXT_CONTAINER_POSITION_CHANGED,
+    TXT_FRESH_START_OUTSIDE,
+    TXT_COUNT
+};
+
+// Translation
+const char *getText(TextId id);
+
+// Language state
+void setLanguage(uint8_t language);
+bool isDutch();
+
+// Dark mode state
+void setDarkMode(bool enabled);
+bool isDarkMode();
+
+// Text size profiles
+enum TextSize : uint8_t {
+    TEXT_SIZE_STANDARD = 0,
+    TEXT_SIZE_LARGE,
+    TEXT_SIZE_EXTRA_LARGE
+};
+
+// Font roles
+enum FontRole : uint8_t {
+    FONT_SMALL = 0,
+    FONT_BODY,
+    FONT_SUBTITLE,
+    FONT_TITLE,
+    FONT_DISPLAY
+};
+
+// Text size state
+void setTextSize(uint8_t size);
+uint8_t getTextSize();
+
+// Font selection
+const lv_font_t *getFont(FontRole role);
+
+// Theme colours
+extern lv_color_t C_BG;
+extern lv_color_t C_PANEL;
+extern lv_color_t C_TEXT;
+extern lv_color_t C_MUTED;
+extern lv_color_t C_LINE;
+
+extern lv_color_t C_ROSE_INK;
+extern lv_color_t C_SAGE_INK;
+extern lv_color_t C_LILAC_INK;
+extern lv_color_t C_AMBER_INK;
+extern lv_color_t C_RED_INK;
+
+void updateAppearanceColors();
+
+void initAppearance();
+
+#endif

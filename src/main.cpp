@@ -4,6 +4,7 @@
 #include "communication/wifi.h"
 #include "communication/espnow.h"
 #include "storage/preferences.h"
+#include "appearance/appearance.h"
 
 void setup() {
     Serial.begin(115200);
@@ -17,6 +18,7 @@ void setup() {
     initESPNow();
 
     initPreferences();
+    initAppearance();
     // Initialize the display.
     display_init();
 
