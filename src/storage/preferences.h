@@ -19,4 +19,10 @@ void saveTextSize(uint8_t textSize);
 uint8_t loadLanguage();
 void saveLanguage(uint8_t language);
 
+void saveStationMac(uint8_t station, const uint8_t mac[6]);
+bool loadStationMac(uint8_t station, uint8_t mac[6]);
+uint8_t loadStationMacCount();
+void clearAllStationMacs();
+void clearStationMac(uint8_t station);
+
 #endif

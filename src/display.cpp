@@ -5,6 +5,8 @@
 #include "display.h"
 #include "storage/preferences.h"
 #include "appearance/appearance.h"
+#include "appearance/noted_logo.h"
+#include "communication/espnow.h"
 
 #include <Arduino.h>
 #include <stdio.h>
@@ -481,8 +483,14 @@ static void header(lv_obj_t *root, const char *title) {
     lv_obj_set_style_border_width(bar, 0, 0);
     lv_obj_set_style_radius(bar, 0, 0);
 
-    label(bar, getText(TXT_NOTED), 20, 0, C_ROSE_INK, true);
-    label(bar, title, 20, 16, C_TEXT);
+    lv_obj_t *logo = lv_image_create(bar);
+    lv_image_set_src(logo, &noted_logo);
+    lv_obj_set_size(logo, 48, 45);
+    lv_image_set_scale(logo, 47);
+    lv_obj_align(logo, LV_ALIGN_LEFT_MID, 12, 0);
+
+    label(bar, getText(TXT_NOTED), 70, 0, C_ROSE_INK, true);
+    label(bar, title, 70, 16, C_TEXT);
 
     make_button(
         bar, getText(TXT_HOME),
@@ -1360,6 +1368,11 @@ static void setting_navigation_row(
 
 static void placeholder_event(lv_event_t *e);
 
+static void pair_station_event(lv_event_t *e) {
+    (void)e;
+    startDiscovery();
+}
+
 static void render_wifi(lv_obj_t *root) {
     header(root, getText(TXT_WIFI_CONNECTION));
 
@@ -1588,9 +1601,66 @@ static void docking_wifi_toggle_event(lv_event_t *e) {
     render();
 }
 
+static void disconnect_station_event(lv_event_t *e) {
+    (void)e;
+    disconnectStations();
+}
+
 // --------------------------------------------------
 // Docking station page
 // --------------------------------------------------
+
+static void render_saved_macs(lv_obj_t *root) {
+    // Create a scrollable area for the saved addresses.
+    lv_obj_t *list = lv_obj_create(root);
+
+    lv_obj_set_pos(list, 24, 105);
+    lv_obj_set_size(list, 752, 245);
+
+    lv_obj_set_style_bg_color(list, C_PANEL, 0);
+    lv_obj_set_style_bg_opa(list, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(list, 0, 0);
+    lv_obj_set_style_radius(list, 8, 0);
+
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_AUTO);
+
+    uint8_t count = loadStationMacCount();
+
+    String addresses;
+
+    if (count == 0) {
+        addresses = "No saved docking stations.";
+    } else {
+        for (uint8_t i = 0; i < count; i++) {
+            uint8_t mac[6];
+
+            if (!loadStationMac(i, mac)) {
+                continue;
+            }
+
+            char mac_string[32];
+
+            snprintf(
+                mac_string,
+                sizeof(mac_string),
+                "%02X:%02X:%02X:%02X:%02X:%02X",
+                mac[0], mac[1], mac[2],
+                mac[3], mac[4], mac[5]
+            );
+
+            addresses += mac_string;
+            addresses += "\n";
+        }
+    }
+
+    label(
+        list,
+        addresses.c_str(),
+        12, 12,
+        C_TEXT
+    );
+}
 
 static void render_docking_stations(lv_obj_t *root) {
     header(root, getText(TXT_ADD_STATIONS));
@@ -1601,24 +1671,26 @@ static void render_docking_stations(lv_obj_t *root) {
         24, 105, C_TEXT, true
     );
 
-    label(
-        root,
-        getText(TXT_ESPNOW_INACTIVE),
-        24, 165, C_MUTED
-    );
+    // label(
+    //     root,
+    //     getText(TXT_ESPNOW_INACTIVE),
+    //     24, 165, C_MUTED
+    // );
 
-    label(
-        root,
-        getText(TXT_PAIRING_FUTURE),
-        24, 195, C_MUTED
-    );
+    // label(
+    //     root,
+    //     getText(TXT_PAIRING_FUTURE),
+    //     24, 195, C_MUTED
+    // );
+
+    render_saved_macs(root);
 
     make_button(
         root,
         getText(TXT_PAIR_STATION),
         24, 370, 230, 48,
         C_ROSE, C_ROSE_INK, 0,
-        placeholder_event
+        pair_station_event
     );
 
     make_button(
@@ -1626,7 +1698,7 @@ static void render_docking_stations(lv_obj_t *root) {
         getText(TXT_CONTINUE),
         285, 370, 230, 48,
         C_ROSE, C_ROSE_INK, 0,
-        placeholder_event
+        disconnect_station_event
     );
 
     make_button(
@@ -1700,6 +1772,8 @@ void display_loop() {
     if (!display_ready) {
         return;
     }
+
+    espnowLoop();
 
     lv_task_handler();
     delay(5);

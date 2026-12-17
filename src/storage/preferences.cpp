@@ -45,3 +45,47 @@ uint8_t loadLanguage() {
 void saveLanguage(uint8_t language) {
     preferences.putUChar("language", language);
 }
+
+void saveStationMac(uint8_t station, const uint8_t mac[6]) {
+    char key[16];
+    snprintf(key, sizeof(key), "mac%u", station);
+
+    preferences.putBytes(key, mac, 6);
+
+    uint8_t count = preferences.getUChar("mac_count", 0);
+    if (station >= count) {
+        preferences.putUChar("mac_count", station + 1);
+    }
+}
+
+bool loadStationMac(uint8_t station, uint8_t mac[6]) {
+    char key[16];
+    snprintf(key, sizeof(key), "mac%u", station);
+
+    if (preferences.getBytesLength(key) != 6) {
+        return false;
+    }
+
+    preferences.getBytes(key, mac, 6);
+    return true;
+}
+
+uint8_t loadStationMacCount() {
+    return preferences.getUChar("mac_count", 0);
+}
+
+void clearStationMac(uint8_t station) {
+    char key[16];
+    snprintf(key, sizeof(key), "mac%u", station);
+    preferences.remove(key);
+}
+
+void clearAllStationMacs() {
+    uint8_t count = loadStationMacCount();
+
+    for (uint8_t i = 0; i < count; i++) {
+        clearStationMac(i);
+    }
+
+    preferences.putUChar("mac_count", 0);
+}
